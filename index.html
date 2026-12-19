@@ -1,0 +1,2423 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>A Little World For Adel</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    /* ========================================================================
+       GLOBAL STYLES & DESIGN TOKENS
+       ======================================================================== */
+    :root {
+      --navy-deep: #020814;
+      --navy: #041026;
+      --ocean-deep: #071d3d;
+      --royal-blue: #114084;
+      --cyan: #22d3ee;
+      --turquoise: #2dd4bf;
+      --ice-blue: #c8f1ff;
+      --violet: #7c5cff;
+      --glass-bg: rgba(7, 24, 52, 0.56);
+      --glass-bg-strong: rgba(5, 16, 38, 0.78);
+      --glass-border: rgba(34, 211, 238, 0.28);
+      --glass-border-strong: rgba(125, 211, 252, 0.48);
+      --glow-cyan: 0 0 24px rgba(34, 211, 238, 0.28);
+      --shadow-deep: 0 24px 60px rgba(0, 6, 20, 0.65);
+      --font-display: 'Cinzel', Georgia, serif;
+      --font-serif: 'Cormorant Garamond', Georgia, serif;
+      --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      --radius-lg: 22px;
+      --radius-md: 16px;
+      --radius-sm: 10px;
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 20%, #092147 0%, #041026 48%, #020814 100%);
+      color: var(--ice-blue);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    button, input {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    /* 3D Canvas & Fallback */
+    #world-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      display: block;
+    }
+
+    #webgl-fallback {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      display: none;
+      background:
+        radial-gradient(ellipse at 70% 18%, rgba(34, 211, 238, 0.22), transparent 45%),
+        radial-gradient(ellipse at 25% 30%, rgba(124, 92, 255, 0.2), transparent 50%),
+        linear-gradient(180deg, #020814 0%, #061836 52%, #042547 78%, #020b1a 100%);
+      animation: fallbackPulse 10s ease-in-out infinite alternate;
+    }
+
+    @keyframes fallbackPulse {
+      0% { filter: brightness(0.95) hue-rotate(0deg); }
+      100% { filter: brightness(1.1) hue-rotate(8deg); }
+    }
+
+    .atmosphere-vignette {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 50% 50%, transparent 40%, rgba(2, 8, 20, 0.65) 100%),
+        linear-gradient(180deg, rgba(2, 8, 20, 0.45) 0%, transparent 18%, transparent 80%, rgba(2, 8, 20, 0.72) 100%);
+    }
+
+    /* Glassmorphism utility */
+    .glass {
+      background: linear-gradient(145deg, rgba(11, 35, 72, 0.64), rgba(4, 15, 36, 0.74));
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--shadow-deep), inset 0 1px 0 rgba(200, 241, 255, 0.14);
+    }
+
+    /* Custom scrollbar inside panels */
+    .scroll-area {
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(34, 211, 238, 0.4) transparent;
+    }
+    .scroll-area::-webkit-scrollbar { width: 5px; }
+    .scroll-area::-webkit-scrollbar-track { background: transparent; }
+    .scroll-area::-webkit-scrollbar-thumb {
+      background: rgba(34, 211, 238, 0.35);
+      border-radius: 99px;
+    }
+
+    /* ========================================================================
+       LOADING & CINEMATIC INTRO
+       ======================================================================== */
+    #intro-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      background: radial-gradient(circle at 50% 45%, rgba(6, 26, 58, 0.25) 0%, rgba(2, 8, 20, 0.72) 100%);
+      transition: opacity 1.1s var(--ease-out), visibility 1.1s;
+    }
+
+    #intro-overlay.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .intro-kicker {
+      font-family: var(--font-serif);
+      font-style: italic;
+      font-size: clamp(1.05rem, 2.2vw, 1.45rem);
+      color: rgba(200, 241, 255, 0.9);
+      letter-spacing: 0.04em;
+      max-width: 640px;
+      margin-bottom: 18px;
+      text-shadow: 0 2px 24px rgba(34, 211, 238, 0.35);
+      opacity: 0;
+      transform: translateY(16px);
+      animation: revealUp 1.1s var(--ease-out) 0.3s forwards;
+    }
+
+    .intro-title {
+      font-family: var(--font-display);
+      font-size: clamp(2rem, 5.8vw, 4.4rem);
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      line-height: 1.15;
+      background: linear-gradient(135deg, #e0f7ff 0%, #67e8f9 42%, #2dd4bf 75%, #a78bfa 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      filter: drop-shadow(0 6px 32px rgba(34, 211, 238, 0.35));
+      margin-bottom: 36px;
+      opacity: 0;
+      transform: translateY(20px) scale(0.97);
+      animation: revealUp 1.2s var(--ease-out) 0.8s forwards;
+    }
+
+    .btn-primary {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 15px 36px;
+      border-radius: 999px;
+      border: 1px solid rgba(103, 232, 249, 0.65);
+      background: linear-gradient(135deg, rgba(17, 64, 132, 0.85), rgba(14, 116, 144, 0.82));
+      color: #e6fbff;
+      font-family: var(--font-display);
+      font-size: 0.88rem;
+      font-weight: 600;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 12px 36px rgba(2, 16, 38, 0.6), 0 0 28px rgba(34, 211, 238, 0.32), inset 0 1px 0 rgba(255,255,255,0.28);
+      transition: transform 0.35s var(--ease-out), box-shadow 0.35s var(--ease-out), border-color 0.35s;
+      overflow: hidden;
+    }
+
+    .btn-primary::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(110deg, transparent 20%, rgba(255,255,255,0.24) 50%, transparent 80%);
+      transform: translateX(-120%);
+      transition: transform 0.7s var(--ease-out);
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-3px) scale(1.02);
+      border-color: rgba(165, 243, 252, 0.95);
+      box-shadow: 0 16px 42px rgba(2, 16, 38, 0.7), 0 0 40px rgba(34, 211, 238, 0.5);
+    }
+
+    .btn-primary:hover::before { transform: translateX(120%); }
+    .btn-primary:active { transform: translateY(0) scale(0.97); }
+
+    #enter-btn {
+      opacity: 0;
+      transform: translateY(16px);
+      animation: revealUp 1s var(--ease-out) 1.35s forwards;
+    }
+
+    .intro-hint {
+      margin-top: 16px;
+      font-size: 0.78rem;
+      letter-spacing: 0.08em;
+      color: rgba(186, 230, 253, 0.65);
+      opacity: 0;
+      animation: revealUp 1s var(--ease-out) 1.7s forwards;
+    }
+
+    @keyframes revealUp {
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    /* ========================================================================
+       NAVIGATION
+       ======================================================================== */
+    #main-nav {
+      position: fixed;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-100px);
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 10px;
+      border-radius: 999px;
+      opacity: 0;
+      transition: transform 0.8s var(--ease-out), opacity 0.8s var(--ease-out);
+    }
+
+    #main-nav.visible {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+    }
+
+    .nav-btn {
+      padding: 9px 18px;
+      border: none;
+      border-radius: 999px;
+      background: transparent;
+      color: rgba(200, 241, 255, 0.76);
+      font-size: 0.8rem;
+      font-weight: 500;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: all 0.3s var(--ease-out);
+      white-space: nowrap;
+    }
+
+    .nav-btn:hover {
+      color: #e6fbff;
+      background: rgba(34, 211, 238, 0.14);
+    }
+
+    .nav-btn.active {
+      color: #021024;
+      background: linear-gradient(135deg, #67e8f9, #2dd4bf);
+      box-shadow: 0 0 18px rgba(34, 211, 238, 0.45);
+      font-weight: 600;
+    }
+
+    /* Mobile Hamburger */
+    #mobile-menu-toggle {
+      display: none;
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 42;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 1.2rem;
+      color: #c8f1ff;
+    }
+
+    #mobile-drawer {
+      position: fixed;
+      inset: 0;
+      z-index: 45;
+      background: rgba(2, 8, 20, 0.88);
+      backdrop-filter: blur(22px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.35s, visibility 0.35s;
+    }
+
+    #mobile-drawer.open {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    #mobile-drawer .nav-btn {
+      font-size: 1.15rem;
+      padding: 12px 32px;
+      width: 220px;
+      text-align: center;
+    }
+
+    /* ========================================================================
+       FLOATING ADEL PHOTO FRAME (LEFT DESKTOP)
+       ======================================================================== */
+    #photo-widget {
+      position: fixed;
+      left: 28px;
+      top: 50%;
+      transform: translateY(-50%) translateX(-140%);
+      z-index: 22;
+      width: 210px;
+      opacity: 0;
+      transition: transform 1s var(--ease-out), opacity 1s var(--ease-out);
+    }
+
+    #photo-widget.visible {
+      transform: translateY(-50%) translateX(0);
+      opacity: 1;
+    }
+
+    .photo-card {
+      position: relative;
+      padding: 10px;
+      border-radius: var(--radius-lg);
+      cursor: pointer;
+      animation: floatGentle 6s ease-in-out infinite;
+      transition: box-shadow 0.4s var(--ease-out), border-color 0.4s, transform 0.4s var(--ease-out);
+    }
+
+    .photo-card:hover {
+      border-color: rgba(103, 232, 249, 0.8);
+      box-shadow: 0 24px 60px rgba(0, 8, 24, 0.78), 0 0 32px rgba(34, 211, 238, 0.42);
+    }
+
+    @keyframes floatGentle {
+      0%, 100% { transform: translateY(0px) rotate(-1.2deg); }
+      50% { transform: translateY(-10px) rotate(1.2deg); }
+    }
+
+    .photo-img-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 3 / 4;
+      border-radius: 14px;
+      overflow: hidden;
+      background: linear-gradient(160deg, #0b2b59, #051226);
+      border: 1px solid rgba(165, 243, 252, 0.25);
+    }
+
+    .photo-img-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center;
+      display: block;
+      transition: transform 0.6s var(--ease-out);
+    }
+
+    .photo-card:hover .photo-img-wrap img { transform: scale(1.06); }
+
+    .photo-reflection {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(125deg, rgba(255,255,255,0.16) 0%, transparent 40%, rgba(34,211,238,0.12) 100%);
+    }
+
+    .photo-fallback {
+      position: absolute;
+      inset: 0;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      text-align: center;
+      color: rgba(200, 241, 255, 0.85);
+      background: radial-gradient(circle at 50% 35%, rgba(34, 211, 238, 0.22), #061836 72%);
+    }
+
+    .photo-fallback span {
+      font-family: var(--font-display);
+      font-size: 0.9rem;
+      letter-spacing: 0.14em;
+      margin-top: 8px;
+    }
+
+    .photo-fallback small {
+      font-size: 0.68rem;
+      opacity: 0.7;
+      margin-top: 4px;
+    }
+
+    .photo-caption {
+      margin-top: 10px;
+      text-align: center;
+      font-family: var(--font-display);
+      font-size: 0.78rem;
+      letter-spacing: 0.16em;
+      color: rgba(200, 241, 255, 0.9);
+    }
+
+    .photo-sub {
+      text-align: center;
+      font-size: 0.66rem;
+      color: rgba(125, 211, 252, 0.65);
+      margin-top: 2px;
+      letter-spacing: 0.06em;
+    }
+
+    /* Lightbox */
+    #lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background: rgba(2, 8, 20, 0.9);
+      backdrop-filter: blur(20px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.4s var(--ease-out), visibility 0.4s;
+    }
+
+    #lightbox.open { opacity: 1; visibility: visible; }
+
+    .lightbox-inner {
+      position: relative;
+      max-width: min(90vw, 480px);
+      max-height: 85vh;
+      padding: 12px;
+      border-radius: var(--radius-lg);
+      transform: scale(0.92);
+      transition: transform 0.45s var(--ease-out);
+    }
+
+    #lightbox.open .lightbox-inner { transform: scale(1); }
+
+    .lightbox-inner img {
+      width: 100%;
+      max-height: 74vh;
+      object-fit: cover;
+      border-radius: 14px;
+      display: block;
+    }
+
+    .lightbox-close {
+      position: absolute;
+      top: -16px;
+      right: -16px;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: 1px solid var(--glass-border-strong);
+      background: var(--ocean-deep);
+      color: #e0f7ff;
+      font-size: 1.2rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: var(--glow-cyan);
+      transition: transform 0.25s;
+    }
+
+    .lightbox-close:hover { transform: scale(1.1) rotate(90deg); }
+
+    /* ========================================================================
+       FLOATING MUSIC PLAYER (RIGHT DESKTOP / BOTTOM MINI MOBILE)
+       ======================================================================== */
+    #music-widget {
+      position: fixed;
+      right: 28px;
+      top: 50%;
+      transform: translateY(-50%) translateX(140%);
+      z-index: 24;
+      width: 246px;
+      padding: 16px;
+      border-radius: var(--radius-lg);
+      opacity: 0;
+      transition: transform 1s var(--ease-out), opacity 1s var(--ease-out);
+    }
+
+    #music-widget.visible {
+      transform: translateY(-50%) translateX(0);
+      opacity: 1;
+    }
+
+    .player-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      font-size: 0.68rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: rgba(125, 211, 252, 0.78);
+    }
+
+    .player-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #475569;
+      margin-right: 6px;
+      transition: background 0.3s, box-shadow 0.3s;
+    }
+
+    #music-widget.playing .player-dot {
+      background: #2dd4bf;
+      box-shadow: 0 0 10px #2dd4bf;
+    }
+
+    .visualizer {
+      display: flex;
+      align-items: flex-end;
+      gap: 3px;
+      height: 14px;
+    }
+
+    .visualizer span {
+      display: block;
+      width: 3px;
+      height: 4px;
+      border-radius: 99px;
+      background: linear-gradient(180deg, #67e8f9, #7c5cff);
+      transition: height 0.2s;
+    }
+
+    #music-widget.playing .visualizer span:nth-child(1) { animation: bar 0.7s ease-in-out infinite alternate; }
+    #music-widget.playing .visualizer span:nth-child(2) { animation: bar 0.5s ease-in-out 0.15s infinite alternate; }
+    #music-widget.playing .visualizer span:nth-child(3) { animation: bar 0.85s ease-in-out 0.3s infinite alternate; }
+    #music-widget.playing .visualizer span:nth-child(4) { animation: bar 0.6s ease-in-out 0.1s infinite alternate; }
+
+    @keyframes bar {
+      from { height: 4px; }
+      to { height: 14px; }
+    }
+
+    .album-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .album-art {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      overflow: hidden;
+      flex-shrink: 0;
+      border: 2px solid rgba(103, 232, 249, 0.5);
+      box-shadow: 0 0 20px rgba(34, 211, 238, 0.25);
+      background: linear-gradient(135deg, #0b2b59, #155e75);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-display);
+      font-size: 1.1rem;
+      color: #67e8f9;
+      animation: spinSlow 14s linear infinite;
+      animation-play-state: paused;
+    }
+
+    #music-widget.playing .album-art { animation-play-state: running; }
+
+    .album-art img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    @keyframes spinSlow {
+      to { transform: rotate(360deg); }
+    }
+
+    .track-meta {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .track-title {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: #e6fbff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .track-artist {
+      font-size: 0.74rem;
+      color: rgba(165, 243, 252, 0.68);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 2px;
+    }
+
+    .progress-wrap {
+      margin-bottom: 12px;
+    }
+
+    .range-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      border-radius: 99px;
+      background: rgba(148, 163, 184, 0.3);
+      outline: none;
+      cursor: pointer;
+    }
+
+    .range-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #67e8f9;
+      box-shadow: 0 0 10px rgba(34, 211, 238, 0.8);
+      cursor: pointer;
+    }
+
+    .time-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.66rem;
+      color: rgba(186, 230, 253, 0.65);
+      margin-top: 5px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .controls-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .play-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      border: 1px solid rgba(103, 232, 249, 0.6);
+      background: linear-gradient(135deg, #0891b2, #2563eb);
+      color: #fff;
+      font-size: 0.95rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 18px rgba(34, 211, 238, 0.35);
+      transition: transform 0.25s, box-shadow 0.25s;
+      flex-shrink: 0;
+    }
+
+    .play-btn:hover { transform: scale(1.08); box-shadow: 0 0 26px rgba(34, 211, 238, 0.55); }
+    .play-btn:active { transform: scale(0.95); }
+
+    .vol-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: 1;
+    }
+
+    .mute-btn {
+      background: transparent;
+      border: none;
+      color: #bae6fd;
+      cursor: pointer;
+      font-size: 0.95rem;
+      padding: 4px;
+      border-radius: 6px;
+      transition: background 0.2s;
+    }
+
+    .mute-btn:hover { background: rgba(34, 211, 238, 0.16); }
+
+    .audio-status {
+      margin-top: 8px;
+      font-size: 0.66rem;
+      color: rgba(253, 224, 71, 0.85);
+      text-align: center;
+      display: none;
+    }
+
+    /* ========================================================================
+       MAIN CONTENT STAGE (CENTERED SECTIONS)
+       ======================================================================== */
+    #app-stage {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 86px 290px 32px;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.8s var(--ease-out);
+    }
+
+    #app-stage.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .section-panel {
+      display: none;
+      width: 100%;
+      max-width: 720px;
+      max-height: calc(100vh - 126px);
+      border-radius: var(--radius-lg);
+      padding: 32px 34px;
+      animation: panelEnter 0.65s var(--ease-out);
+    }
+
+    .section-panel.active {
+      display: flex;
+      flex-direction: column;
+    }
+
+    @keyframes panelEnter {
+      from { opacity: 0; transform: translateY(22px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .section-eyebrow {
+      font-size: 0.72rem;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      margin-bottom: 8px;
+    }
+
+    .section-title {
+      font-family: var(--font-display);
+      font-size: clamp(1.5rem, 3vw, 2.25rem);
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      color: #e6fbff;
+      margin-bottom: 14px;
+      line-height: 1.25;
+    }
+
+    .section-desc {
+      font-family: var(--font-serif);
+      font-size: 1.15rem;
+      line-height: 1.7;
+      color: rgba(200, 241, 255, 0.88);
+    }
+
+    /* Home Panel */
+    #sec-home {
+      text-align: center;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 0%, rgba(34, 211, 238, 0.14), rgba(5, 16, 38, 0.62) 70%);
+    }
+
+    .home-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: center;
+      margin-top: 26px;
+    }
+
+    .btn-ghost {
+      padding: 11px 22px;
+      border-radius: 999px;
+      border: 1px solid var(--glass-border-strong);
+      background: rgba(11, 35, 72, 0.5);
+      color: #e0f7ff;
+      font-size: 0.8rem;
+      font-weight: 500;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+      transition: all 0.3s var(--ease-out);
+    }
+
+    .btn-ghost:hover {
+      background: rgba(34, 211, 238, 0.2);
+      border-color: var(--cyan);
+      transform: translateY(-2px);
+    }
+
+    /* ========================================================================
+       STORY CHAPTERS (3D PAGE TURN)
+       ======================================================================== */
+    .story-viewport {
+      perspective: 1200px;
+      flex: 1;
+      min-height: 220px;
+      margin: 10px 0 20px;
+    }
+
+    .story-card {
+      padding: 24px 26px;
+      border-radius: var(--radius-md);
+      background: linear-gradient(155deg, rgba(17, 64, 132, 0.32), rgba(4, 15, 36, 0.65));
+      border: 1px solid rgba(103, 232, 249, 0.28);
+      transform-style: preserve-3d;
+      transition: transform 0.65s var(--ease-out), opacity 0.45s;
+    }
+
+    .story-card.turning-out {
+      opacity: 0;
+      transform: rotateY(-18deg) translateX(-24px) scale(0.96);
+    }
+
+    .story-card.turning-in {
+      opacity: 0;
+      transform: rotateY(18deg) translateX(24px) scale(0.96);
+    }
+
+    .chapter-badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 0.68rem;
+      letter-spacing: 0.16em;
+      background: rgba(34, 211, 238, 0.16);
+      border: 1px solid rgba(34, 211, 238, 0.4);
+      color: #67e8f9;
+      margin-bottom: 12px;
+    }
+
+    .chapter-title {
+      font-family: var(--font-display);
+      font-size: 1.45rem;
+      letter-spacing: 0.08em;
+      color: #e6fbff;
+      margin-bottom: 12px;
+    }
+
+    .chapter-text {
+      font-family: var(--font-serif);
+      font-size: 1.18rem;
+      line-height: 1.75;
+      color: rgba(214, 245, 255, 0.92);
+    }
+
+    .story-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .progress-dots {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .progress-dots button {
+      width: 28px;
+      height: 6px;
+      border-radius: 99px;
+      border: none;
+      background: rgba(148, 163, 184, 0.35);
+      cursor: pointer;
+      transition: all 0.3s;
+    }
+
+    .progress-dots button.active {
+      width: 44px;
+      background: linear-gradient(90deg, #67e8f9, #2dd4bf);
+      box-shadow: 0 0 12px rgba(34, 211, 238, 0.5);
+    }
+
+    /* ========================================================================
+       MINI GAMES
+       ======================================================================== */
+    .game-tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+
+    .game-tab {
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(103, 232, 249, 0.25);
+      background: rgba(7, 29, 61, 0.5);
+      font-size: 0.76rem;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      transition: all 0.25s;
+    }
+
+    .game-tab.active {
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.45), rgba(45, 212, 191, 0.4));
+      border-color: var(--cyan);
+      color: #fff;
+      box-shadow: 0 0 16px rgba(34, 211, 238, 0.28);
+    }
+
+    .game-pane { display: none; }
+    .game-pane.active { display: block; animation: panelEnter 0.4s var(--ease-out); }
+
+    /* Game 1: Quiz */
+    .quiz-progress {
+      font-size: 0.74rem;
+      color: var(--cyan);
+      letter-spacing: 0.1em;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .quiz-question {
+      font-family: var(--font-serif);
+      font-size: 1.28rem;
+      color: #e6fbff;
+      margin-bottom: 14px;
+      line-height: 1.45;
+    }
+
+    .quiz-options {
+      display: grid;
+      gap: 10px;
+    }
+
+    .quiz-opt {
+      text-align: left;
+      padding: 12px 16px;
+      border-radius: 12px;
+      border: 1px solid rgba(103, 232, 249, 0.25);
+      background: rgba(8, 30, 62, 0.65);
+      cursor: pointer;
+      font-size: 0.9rem;
+      transition: all 0.25s;
+    }
+
+    .quiz-opt:hover:not(:disabled) {
+      border-color: var(--cyan);
+      background: rgba(34, 211, 238, 0.16);
+      transform: translateX(4px);
+    }
+
+    .quiz-opt.correct {
+      border-color: #2dd4bf;
+      background: rgba(45, 212, 191, 0.24);
+      color: #ccfbf1;
+    }
+
+    .quiz-opt.wrong {
+      border-color: #f472b6;
+      background: rgba(244, 114, 182, 0.2);
+      color: #fce7f3;
+    }
+
+    .quiz-feedback {
+      margin-top: 12px;
+      font-size: 0.86rem;
+      color: #bae6fd;
+      min-height: 22px;
+    }
+
+    /* Game 2: Memory Match */
+    .memory-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      font-size: 0.82rem;
+      color: #bae6fd;
+    }
+
+    .memory-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      max-width: 440px;
+      margin: 0 auto;
+    }
+
+    .mem-card {
+      aspect-ratio: 1;
+      perspective: 700px;
+      cursor: pointer;
+    }
+
+    .mem-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transform-style: preserve-3d;
+      transition: transform 0.55s var(--ease-out);
+    }
+
+    .mem-card.flipped .mem-inner,
+    .mem-card.matched .mem-inner {
+      transform: rotateY(180deg);
+    }
+
+    .mem-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid rgba(103, 232, 249, 0.35);
+    }
+
+    .mem-front {
+      background: linear-gradient(145deg, rgba(17, 64, 132, 0.72), rgba(7, 29, 61, 0.9));
+      color: rgba(103, 232, 249, 0.75);
+      font-size: 1.2rem;
+    }
+
+    .mem-back {
+      transform: rotateY(180deg);
+      background: linear-gradient(145deg, rgba(14, 116, 144, 0.65), rgba(76, 29, 149, 0.55));
+      font-size: 1.6rem;
+      box-shadow: 0 0 18px rgba(34, 211, 238, 0.28);
+    }
+
+    .mem-card.matched .mem-back {
+      border-color: #2dd4bf;
+      box-shadow: 0 0 22px rgba(45, 212, 191, 0.48);
+    }
+
+    /* Game 3: Find the Secret */
+    .secret-map {
+      position: relative;
+      width: 100%;
+      height: 250px;
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      border: 1px solid rgba(103, 232, 249, 0.32);
+      background:
+        radial-gradient(circle at 20% 25%, rgba(34, 211, 238, 0.22), transparent 38%),
+        radial-gradient(circle at 80% 70%, rgba(124, 92, 255, 0.24), transparent 42%),
+        linear-gradient(180deg, #061c3d 0%, #08305a 55%, #04152e 100%);
+      margin-bottom: 12px;
+    }
+
+    .secret-hotspot {
+      position: absolute;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 1px solid rgba(165, 243, 252, 0.55);
+      background: radial-gradient(circle, rgba(103, 232, 249, 0.72) 0%, rgba(34, 211, 238, 0.14) 70%);
+      color: #e6fbff;
+      font-size: 1.15rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 20px rgba(34, 211, 238, 0.5);
+      animation: pulseOrb 2.8s ease-in-out infinite;
+      transition: transform 0.3s, opacity 0.3s;
+    }
+
+    .secret-hotspot:hover { transform: scale(1.2); }
+    .secret-hotspot.found {
+      background: radial-gradient(circle, rgba(45, 212, 191, 0.9) 0%, rgba(45, 212, 191, 0.2) 70%);
+      border-color: #2dd4bf;
+      animation: none;
+    }
+
+    @keyframes pulseOrb {
+      0%, 100% { transform: scale(0.95); opacity: 0.72; }
+      50% { transform: scale(1.1); opacity: 1; }
+    }
+
+    .secret-log {
+      font-size: 0.86rem;
+      color: #bae6fd;
+      min-height: 40px;
+      line-height: 1.5;
+    }
+
+    /* ========================================================================
+       GALLERY (SINGLE PHOTO SHOWCASE)
+       ======================================================================== */
+    .gallery-showcase {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 16px;
+    }
+
+    .gallery-frame {
+      width: min(100%, 300px);
+      aspect-ratio: 3 / 4;
+      border-radius: var(--radius-lg);
+      padding: 10px;
+      cursor: pointer;
+      background: linear-gradient(145deg, rgba(17, 64, 132, 0.55), rgba(4, 15, 36, 0.8));
+      border: 1px solid rgba(103, 232, 249, 0.45);
+      box-shadow: 0 24px 60px rgba(0, 8, 24, 0.7), 0 0 36px rgba(34, 211, 238, 0.25);
+      transition: transform 0.45s var(--ease-out);
+    }
+
+    .gallery-frame:hover { transform: translateY(-6px) scale(1.02); }
+
+    .gallery-frame img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 14px;
+      display: block;
+    }
+
+    /* ========================================================================
+       SECRET LETTER
+       ======================================================================== */
+    .envelope-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      margin-top: 8px;
+    }
+
+    .envelope-box {
+      position: relative;
+      width: min(100%, 380px);
+      height: 210px;
+      border-radius: 18px;
+      background: linear-gradient(145deg, #0d2b57, #061731);
+      border: 1px solid rgba(103, 232, 249, 0.45);
+      box-shadow: 0 22px 50px rgba(0, 6, 20, 0.7), 0 0 32px rgba(34, 211, 238, 0.22);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      cursor: pointer;
+      transition: transform 0.4s var(--ease-out), border-color 0.4s;
+    }
+
+    .envelope-box::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 55%;
+      background: linear-gradient(180deg, rgba(34, 211, 238, 0.18), transparent);
+      clip-path: polygon(0 0, 100% 0, 50% 100%);
+      transform-origin: top center;
+      transition: transform 0.8s var(--ease-out);
+    }
+
+    .envelope-box.opened::before {
+      transform: rotateX(180deg);
+    }
+
+    .lock-icon {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, rgba(34, 211, 238, 0.25), rgba(124, 92, 255, 0.3));
+      border: 1px solid rgba(165, 243, 252, 0.6);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.4rem;
+      box-shadow: 0 0 26px rgba(34, 211, 238, 0.45);
+      margin-bottom: 10px;
+      z-index: 2;
+    }
+
+    .letter-paper {
+      display: none;
+      width: 100%;
+      padding: 24px 26px;
+      border-radius: var(--radius-md);
+      background: linear-gradient(160deg, rgba(13, 40, 82, 0.78), rgba(5, 16, 38, 0.9));
+      border: 1px solid rgba(103, 232, 249, 0.45);
+      box-shadow: 0 0 36px rgba(34, 211, 238, 0.2);
+      font-family: var(--font-serif);
+      font-size: 1.15rem;
+      line-height: 1.78;
+      color: #e0f7ff;
+      animation: panelEnter 0.8s var(--ease-out);
+    }
+
+    .letter-paper.open { display: block; }
+
+    /* ========================================================================
+       FINAL CINEMATIC SCENE
+       ======================================================================== */
+    #final-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 28px;
+      background: radial-gradient(circle at 50% 45%, rgba(6, 26, 58, 0.35), rgba(2, 8, 20, 0.88));
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 1.2s var(--ease-out), visibility 1.2s;
+    }
+
+    #final-overlay.open { opacity: 1; visibility: visible; }
+
+    .final-line-1 {
+      font-family: var(--font-display);
+      font-size: clamp(1.4rem, 3.6vw, 2.7rem);
+      color: #e6fbff;
+      letter-spacing: 0.08em;
+      max-width: 780px;
+      margin-bottom: 18px;
+      text-shadow: 0 4px 30px rgba(34, 211, 238, 0.45);
+    }
+
+    .final-line-2 {
+      font-family: var(--font-serif);
+      font-style: italic;
+      font-size: clamp(1.1rem, 2.2vw, 1.55rem);
+      color: rgba(165, 243, 252, 0.9);
+      margin-bottom: 34px;
+    }
+
+    /* ========================================================================
+       RESPONSIVE STYLES
+       ======================================================================== */
+    @media (max-width: 1180px) {
+      #photo-widget { width: 170px; left: 16px; }
+      #music-widget { width: 215px; right: 16px; }
+      #app-stage { padding: 84px 240px 28px; }
+    }
+
+    @media (max-width: 900px) {
+      #main-nav { display: none; }
+      #mobile-menu-toggle { display: flex; }
+
+      #photo-widget {
+        position: fixed;
+        left: 16px;
+        top: 16px;
+        transform: translateY(-140%);
+        width: 58px;
+      }
+
+      #photo-widget.visible {
+        transform: translateY(0);
+      }
+
+      .photo-card {
+        padding: 4px;
+        border-radius: 14px;
+        animation: none;
+      }
+
+      .photo-img-wrap { aspect-ratio: 1; border-radius: 10px; }
+      .photo-caption, .photo-sub { display: none; }
+
+      #music-widget {
+        top: auto;
+        bottom: 12px;
+        left: 12px;
+        right: 12px;
+        width: auto;
+        padding: 10px 14px;
+        transform: translateY(150%);
+      }
+
+      #music-widget.visible { transform: translateY(0); }
+      .player-top, .progress-wrap, .vol-group .range-slider, .audio-status { display: none; }
+      .album-row { margin-bottom: 0; }
+      .album-art { width: 42px; height: 42px; }
+      .controls-row { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); }
+
+      #app-stage {
+        padding: 78px 14px 86px;
+        align-items: stretch;
+      }
+
+      .section-panel {
+        max-height: calc(100vh - 166px);
+        padding: 22px 18px;
+      }
+
+      .memory-grid { gap: 8px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ========================================================================
+       THREE.JS WEBGL CANVAS & FALLBACK
+       ======================================================================== -->
+  <canvas id="world-canvas" aria-hidden="true"></canvas>
+  <div id="webgl-fallback" aria-hidden="true"></div>
+  <div class="atmosphere-vignette" aria-hidden="true"></div>
+
+  <!-- Single Audio Element -->
+  <audio id="bg-audio" src="music.mp3" preload="metadata" loop></audio>
+
+  <!-- ========================================================================
+       CINEMATIC INTRO
+       ======================================================================== -->
+  <section id="intro-overlay" aria-label="Opening Scene">
+    <p class="intro-kicker" id="intro-kicker">Somewhere in this endless world, there's a little place made just for you.</p>
+    <h1 class="intro-title" id="intro-title">A LITTLE WORLD<br>FOR ADEL</h1>
+    <button type="button" id="enter-btn" class="btn-primary">Enter My World</button>
+    <p class="intro-hint">Best experienced with sound on · Move your mouse or touch to drift</p>
+  </section>
+
+  <!-- ========================================================================
+       NAVIGATION
+       ======================================================================== -->
+  <nav id="main-nav" class="glass" aria-label="Main Navigation">
+    <button type="button" class="nav-btn active" data-section="home">Home</button>
+    <button type="button" class="nav-btn" data-section="story">Story</button>
+    <button type="button" class="nav-btn" data-section="games">Games</button>
+    <button type="button" class="nav-btn" data-section="gallery">Gallery</button>
+    <button type="button" class="nav-btn" data-section="secret">Secret</button>
+  </nav>
+
+  <button type="button" id="mobile-menu-toggle" class="glass" aria-label="Toggle Menu">☰</button>
+  <div id="mobile-drawer" aria-hidden="true">
+    <button type="button" class="btn-ghost" id="mobile-menu-close" style="position:absolute;top:18px;right:18px;">✕ Close</button>
+    <button type="button" class="nav-btn active" data-section="home">Home</button>
+    <button type="button" class="nav-btn" data-section="story">Story</button>
+    <button type="button" class="nav-btn" data-section="games">Games</button>
+    <button type="button" class="nav-btn" data-section="gallery">Gallery</button>
+    <button type="button" class="nav-btn" data-section="secret">Secret</button>
+  </div>
+
+  <!-- ========================================================================
+       FLOATING ADEL PHOTO FRAME (ONE PHOTO: adel.jpg)
+       ======================================================================== -->
+  <aside id="photo-widget" aria-label="Adel Photo Frame">
+    <div class="photo-card glass" id="photo-trigger" title="Click to enlarge">
+      <div class="photo-img-wrap">
+        <img id="adel-main-img" src="adel.jpg" alt="Adel" />
+        <div class="photo-reflection"></div>
+        <div class="photo-fallback" id="adel-fallback">
+          <div style="font-size:2rem;color:#67e8f9;">✦</div>
+          <span>ADEL</span>
+          <small>Place adel.jpg beside index.html</small>
+        </div>
+      </div>
+      <div class="photo-caption" id="photo-caption">ADEL</div>
+      <div class="photo-sub">Tap to enlarge</div>
+    </div>
+  </aside>
+
+  <!-- Lightbox Modal -->
+  <div id="lightbox" aria-hidden="true" role="dialog" aria-label="Adel Portrait">
+    <div class="lightbox-inner glass">
+      <button type="button" class="lightbox-close" id="lightbox-close" aria-label="Close">✕</button>
+      <img id="lightbox-img" src="adel.jpg" alt="Adel Enlarged" />
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       FLOATING MUSIC PLAYER (ONE AUDIO: music.mp3)
+       ======================================================================== -->
+  <aside id="music-widget" class="glass" aria-label="Music Player">
+    <div class="player-top">
+      <span><i class="player-dot"></i>Now Playing</span>
+      <div class="visualizer" aria-hidden="true">
+        <span></span><span></span><span></span><span></span>
+      </div>
+    </div>
+    <div class="album-row">
+      <div class="album-art" id="album-art">
+        <img id="album-img" src="adel.jpg" alt="Album Artwork" />
+      </div>
+      <div class="track-meta">
+        <div class="track-title" id="track-title">Ocean of Stars</div>
+        <div class="track-artist" id="track-artist">For Adel</div>
+      </div>
+    </div>
+    <div class="progress-wrap">
+      <input type="range" id="seek-bar" class="range-slider" min="0" max="100" value="0" aria-label="Seek audio" />
+      <div class="time-row">
+        <span id="current-time">0:00</span>
+        <span id="total-duration">0:00</span>
+      </div>
+    </div>
+    <div class="controls-row">
+      <button type="button" class="play-btn" id="play-pause-btn" aria-label="Play or Pause">▶</button>
+      <div class="vol-group">
+        <button type="button" class="mute-btn" id="mute-btn" aria-label="Mute or Unmute">🔊</button>
+        <input type="range" id="volume-bar" class="range-slider" min="0" max="1" step="0.02" value="0.75" aria-label="Volume" />
+      </div>
+    </div>
+    <div class="audio-status" id="audio-status">Place music.mp3 beside index.html to play</div>
+  </aside>
+
+  <!-- ========================================================================
+       MAIN STAGE SECTIONS
+       ======================================================================== -->
+  <main id="app-stage">
+    <!-- HOME -->
+    <section id="sec-home" class="section-panel glass active scroll-area">
+      <div class="section-eyebrow">Welcome Inside</div>
+      <h2 class="section-title">A Quiet Ocean Built For You</h2>
+      <p class="section-desc">
+        Di antara langit aurora biru dan lautan malam yang tenang, ruang kecil ini hadir untuk menyimpan cerita, permainan sederhana, dan sepucuk pesan tulus untuk Adel.
+      </p>
+      <div class="home-actions">
+        <button type="button" class="btn-primary" data-jump="story">Start The Story</button>
+        <button type="button" class="btn-ghost" data-jump="games">Play Mini-Games</button>
+        <button type="button" class="btn-ghost" data-jump="secret">Open Secret</button>
+      </div>
+    </section>
+
+    <!-- STORY CHAPTERS -->
+    <section id="sec-story" class="section-panel glass scroll-area">
+      <div class="section-eyebrow">Interactive Story</div>
+      <h2 class="section-title">Four Chapters of Blue</h2>
+      <div class="story-viewport">
+        <article class="story-card" id="story-card">
+          <span class="chapter-badge" id="chapter-badge">CHAPTER 01</span>
+          <h3 class="chapter-title" id="chapter-title">A Beautiful Beginning</h3>
+          <p class="chapter-text" id="chapter-text"></p>
+        </article>
+      </div>
+      <div class="story-footer">
+        <button type="button" class="btn-ghost" id="prev-chapter">← Previous</button>
+        <div class="progress-dots" id="chapter-dots" aria-label="Chapter progress"></div>
+        <button type="button" class="btn-primary" id="next-chapter" style="padding:10px 22px;font-size:0.76rem;">Next →</button>
+      </div>
+    </section>
+
+    <!-- MINI GAMES -->
+    <section id="sec-games" class="section-panel glass scroll-area">
+      <div class="section-eyebrow">Mini Games</div>
+      <h2 class="section-title">Play to Unlock The Letter</h2>
+      <div class="game-tabs">
+        <button type="button" class="game-tab active" data-game="quiz">01 · Guess About Adel</button>
+        <button type="button" class="game-tab" data-game="memory">02 · Memory Match</button>
+        <button type="button" class="game-tab" data-game="secret-find">03 · Find The Secret</button>
+      </div>
+
+      <!-- Game 1: Quiz -->
+      <div class="game-pane active" id="pane-quiz">
+        <div class="quiz-progress">
+          <span id="quiz-step">Question 1 / 5</span>
+          <span id="quiz-score">Score: 0</span>
+        </div>
+        <div class="quiz-question" id="quiz-question"></div>
+        <div class="quiz-options" id="quiz-options"></div>
+        <div class="quiz-feedback" id="quiz-feedback"></div>
+        <div style="margin-top:14px;display:flex;gap:10px;">
+          <button type="button" class="btn-ghost" id="quiz-next" style="display:none;">Next Question →</button>
+          <button type="button" class="btn-ghost" id="quiz-restart">Restart Quiz</button>
+        </div>
+      </div>
+
+      <!-- Game 2: Memory Match -->
+      <div class="game-pane" id="pane-memory">
+        <div class="memory-meta">
+          <span id="mem-moves">Moves: 0</span>
+          <span id="mem-pairs">Pairs: 0 / 6</span>
+          <button type="button" class="btn-ghost" id="mem-restart" style="padding:6px 14px;font-size:0.72rem;">Restart</button>
+        </div>
+        <div class="memory-grid" id="memory-grid"></div>
+        <div class="quiz-feedback" id="mem-status" style="text-align:center;"></div>
+      </div>
+
+      <!-- Game 3: Find The Secret -->
+      <div class="game-pane" id="pane-secret-find">
+        <div class="memory-meta">
+          <span id="find-count">Found: 0 / 3</span>
+          <button type="button" class="btn-ghost" id="find-reset" style="padding:6px 14px;font-size:0.72rem;">Reset Map</button>
+        </div>
+        <div class="secret-map" id="secret-map">
+          <button type="button" class="secret-hotspot" data-idx="0" style="left:16%;top:28%;" aria-label="Glowing Pearl 1">✦</button>
+          <button type="button" class="secret-hotspot" data-idx="1" style="left:52%;top:58%;" aria-label="Glowing Pearl 2">◆</button>
+          <button type="button" class="secret-hotspot" data-idx="2" style="left:80%;top:24%;" aria-label="Glowing Pearl 3">☾</button>
+        </div>
+        <div class="secret-log" id="secret-log">Hint: Sentuh tiga cahaya bioluminescent yang bersembunyi di lautan malam.</div>
+      </div>
+    </section>
+
+    <!-- GALLERY -->
+    <section id="sec-gallery" class="section-panel glass scroll-area">
+      <div class="gallery-showcase">
+        <div class="section-eyebrow">One Original Portrait</div>
+        <h2 class="section-title">The Light of This World</h2>
+        <div class="gallery-frame" id="gallery-trigger">
+          <img id="gallery-img" src="adel.jpg" alt="Adel" />
+        </div>
+        <p class="section-desc" style="max-width:480px;">
+          Satu potret asli, tanpa tambahan apa pun—karena satu gambar ini sudah cukup untuk menggambarkan alasan mengapa tempat ini dibuat.
+        </p>
+      </div>
+    </section>
+
+    <!-- SECRET LETTER -->
+    <section id="sec-secret" class="section-panel glass scroll-area">
+      <div class="section-eyebrow">Secret Letter</div>
+      <h2 class="section-title">A Message Kept Beneath The Stars</h2>
+      <p class="section-desc" id="secret-status-text">
+        Selesaikan salah satu mini-game di menu Games untuk membuka kunci surat ini.
+      </p>
+      <div class="envelope-wrap">
+        <div class="envelope-box" id="envelope-box" role="button" tabindex="0" aria-label="Open Secret Letter">
+          <div class="lock-icon" id="lock-icon">🔒</div>
+          <div id="envelope-label" style="font-family:var(--font-display);font-size:0.84rem;letter-spacing:0.14em;color:#bae6fd;z-index:2;">LOCKED</div>
+        </div>
+        <div class="letter-paper" id="letter-paper"></div>
+        <button type="button" class="btn-ghost" id="go-final-btn" style="display:none;">Go To Final Scene →</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- ========================================================================
+       FINAL CINEMATIC SCENE
+       ======================================================================== -->
+  <section id="final-overlay" aria-hidden="true">
+    <h2 class="final-line-1">Thank you for being a beautiful part of this world, Adel.</h2>
+    <p class="final-line-2">This little world will always have a place for you.</p>
+    <button type="button" class="btn-primary" id="replay-btn">Replay The Journey</button>
+  </section>
+
+  <!-- CDN Libraries with Graceful Fallback -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
+
+  <script>
+    /* ========================================================================
+       01. CENTRAL CONFIGURATION (EASY TO EDIT)
+       ======================================================================== */
+    const CONFIG = {
+      personName: "Adel",
+      songTitle: "Ocean of Stars",
+      songArtist: "For Adel",
+      chapters: [
+        {
+          badge: "CHAPTER 01",
+          title: "A Beautiful Beginning",
+          text: "Setiap cerita indah selalu dimulai dari momen yang sederhana. Di bawah langit malam biru yang tenang, kehadiranmu seperti cahaya pertama yang membuat segalanya terasa lebih hangat dan hidup."
+        },
+        {
+          badge: "CHAPTER 02",
+          title: "A World Called You",
+          text: "Ada orang-orang yang hadir hanya sebentar, dan ada yang membuat suasana sekitar berubah tanpa pernah berusaha. Caramu hadir membuat hari yang biasa terasa lebih berarti."
+        },
+        {
+          badge: "CHAPTER 03",
+          title: "Little Things That Matter",
+          text: "Tawa kecil, percakapan ringan, dan ketenangan yang kamu bawa adalah hal-hal sederhana yang paling mudah diingat—seperti kilau cahaya bulan di atas permukaan laut yang diam."
+        },
+        {
+          badge: "CHAPTER 04",
+          title: "A Special Place",
+          text: "Maka terciptalah dunia kecil ini. Bukan untuk menggantikan dunia nyata, hanya sebagai pengingat lembut bahwa di suatu sudut digital ini, selalu ada tempat yang dibuat khusus untukmu."
+        }
+      ],
+      quizQuestions: [
+        {
+          q: "Suasana apa yang paling menggambarkan dunia kecil ini untuk Adel?",
+          options: ["Deep Blue Fantasy Ocean", "Padang pasir siang hari", "Kota futuristik merah", "Hutan salju abu-abu"],
+          answer: 0,
+          note: "Benar! Lautan biru malam dengan aurora adalah pusat dari dunia ini."
+        },
+        {
+          q: "Apa hal terpenting dari cerita yang ada di Chapter 03?",
+          options: ["Hal-hal besar dan mewah", "Hal-hal kecil yang berharga", "Perjalanan jauh ke luar angkasa", "Rahasia kuno"],
+          answer: 1,
+          note: "Tepat sekali—tawa kecil dan momen sederhana justru yang paling berarti."
+        },
+        {
+          q: "Berapa jumlah chapter cerita yang ada di dalam dunia ini?",
+          options: ["2 Chapter", "3 Chapter", "4 Chapter", "6 Chapter"],
+          answer: 2,
+          note: "Benar, ada 4 chapter interaktif yang bisa dijelajahi."
+        },
+        {
+          q: "Apa yang menerangi langit malam di atas lautan dalam dunia ini?",
+          options: ["Aurora biru dan cahaya bulan", "Kembang api siang", "Lampu neon kota", "Bintang jatuh merah"],
+          answer: 0,
+          note: "Aurora biru dan pantulan cahaya bulan selalu menemani perjalananmu."
+        },
+        {
+          q: "Untuk siapa seluruh pengalaman digital ini dibuat?",
+          options: ["Pengunjung acak", "Khusus untuk Adel", "Semua orang di internet", "Karakter fiksi"],
+          answer: 1,
+          note: "Yap, tempat kecil ini dibuat khusus untuk Adel."
+        }
+      ],
+      memorySymbols: ["✦", "☾", "◈", "❀", "❄", "✧"],
+      secretMessages: [
+        "Petunjuk 1 ditemukan: Seperti cahaya pertama di laut dalam, semoga harimu selalu dipenuhi hal baik.",
+        "Petunjuk 2 ditemukan: Jangan pernah lupa betapa berharganya kehadiranmu bagi orang di sekitarmu.",
+        "Petunjuk 3 ditemukan: Semua rahasia telah ditemukan! Sekarang surat rahasia untuk Adel sudah terbuka."
+      ],
+      secretLetter: `Untuk Adel,\n\nTerima kasih sudah meluangkan waktu untuk berjalan-jalan di dunia kecil ini. Aku tahu ini hanyalah sebuah halaman web sederhana di layar, tetapi setiap cahaya biru, ombak yang bergerak pelan, dan kalimat di dalamnya ditulis dengan tulus.\n\nSemoga di tengah sibuknya hari-hari yang kamu jalani, kamu selalu punya ruang untuk beristirahat, tersenyum, dan merasa dihargai. Tetaplah menjadi dirimu sendiri—karena versi dirimu yang apa adanya sudah sangat indah.\n\nDengan hangat,\nDari seseorang yang membuat dunia kecil ini untukmu.`
+    };
+
+    /* ========================================================================
+       02. STATE & INITIALIZATION
+       ======================================================================== */
+    const state = {
+      entered: false,
+      currentSection: "home",
+      chapterIndex: 0,
+      secretUnlocked: false,
+      letterOpened: false,
+      quizIndex: 0,
+      quizScore: 0,
+      quizAnswered: false,
+      foundSecrets: new Set(),
+      mouseX: 0,
+      mouseY: 0,
+      targetMood: 0
+    };
+
+    // Wait for deferred libraries then boot
+    window.addEventListener("DOMContentLoaded", () => {
+      applyConfigText();
+      initPhotoHandling();
+      initMusicPlayer();
+      initNavigation();
+      initStoryChapters();
+      initQuizGame();
+      initMemoryGame();
+      initFindSecretGame();
+      initSecretLetter();
+      initIntroAndFinal();
+
+      // Slight delay to allow deferred Three.js script to initialize
+      setTimeout(() => {
+        if (window.THREE) {
+          initThreeWorld();
+        } else {
+          enableWebGLFallback();
+        }
+      }, 80);
+    });
+
+    function applyConfigText() {
+      document.getElementById("photo-caption").textContent = CONFIG.personName.toUpperCase();
+      document.getElementById("track-title").textContent = CONFIG.songTitle;
+      document.getElementById("track-artist").textContent = CONFIG.songArtist;
+      document.getElementById("letter-paper").innerHTML = CONFIG.secretLetter.replace(/\n/g, "<br>");
+    }
+
+    /* ========================================================================
+       03. ERROR HANDLING & PHOTO FRAME
+       ======================================================================== */
+    function initPhotoHandling() {
+      const mainImg = document.getElementById("adel-main-img");
+      const fallback = document.getElementById("adel-fallback");
+      const albumImg = document.getElementById("album-img");
+      const galleryImg = document.getElementById("gallery-img");
+      const lightbox = document.getElementById("lightbox");
+      const lightboxImg = document.getElementById("lightbox-img");
+
+      mainImg.addEventListener("error", () => {
+        mainImg.style.display = "none";
+        fallback.style.display = "flex";
+      });
+
+      albumImg.addEventListener("error", () => {
+        albumImg.style.display = "none";
+        document.getElementById("album-art").textContent = "♪";
+      });
+
+      galleryImg.addEventListener("error", () => {
+        galleryImg.style.display = "none";
+        galleryImg.parentElement.innerHTML = `<div style="height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#bae6fd;"><span style="font-size:2rem;color:#67e8f9;">✦</span><p style="margin-top:8px;font-family:var(--font-display);letter-spacing:0.12em;">ADEL</p><small style="opacity:0.7;">adel.jpg not found</small></div>`;
+      });
+
+      const openLightbox = () => {
+        if (mainImg.style.display === "none") return;
+        lightboxImg.src = mainImg.src;
+        lightbox.classList.add("open");
+        lightbox.setAttribute("aria-hidden", "false");
+      };
+
+      const closeLightbox = () => {
+        lightbox.classList.remove("open");
+        lightbox.setAttribute("aria-hidden", "true");
+      };
+
+      document.getElementById("photo-trigger").addEventListener("click", openLightbox);
+      document.getElementById("gallery-trigger").addEventListener("click", openLightbox);
+      document.getElementById("lightbox-close").addEventListener("click", closeLightbox);
+      lightbox.addEventListener("click", (e) => {
+        if (e.target === lightbox) closeLightbox();
+      });
+    }
+
+    /* ========================================================================
+       04. MUSIC PLAYER (SINGLE AUDIO ELEMENT: music.mp3)
+       ======================================================================== */
+    const audio = document.getElementById("bg-audio");
+    const musicWidget = document.getElementById("music-widget");
+    const playBtn = document.getElementById("play-pause-btn");
+    const seekBar = document.getElementById("seek-bar");
+    const volBar = document.getElementById("volume-bar");
+    const muteBtn = document.getElementById("mute-btn");
+    const curTimeEl = document.getElementById("current-time");
+    const durTimeEl = document.getElementById("total-duration");
+    const audioStatus = document.getElementById("audio-status");
+
+    function formatTime(sec) {
+      if (!isFinite(sec) || sec < 0) return "0:00";
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${m}:${s < 10 ? "0" : ""}${s}`;
+    }
+
+    function updatePlayUI(isPlaying) {
+      playBtn.textContent = isPlaying ? "❚❚" : "▶";
+      musicWidget.classList.toggle("playing", isPlaying);
+    }
+
+    function tryPlayAudio() {
+      audio.volume = parseFloat(volBar.value);
+      const p = audio.play();
+      if (p && typeof p.then === "function") {
+        p.then(() => {
+          audioStatus.style.display = "none";
+          updatePlayUI(true);
+        }).catch(() => {
+          updatePlayUI(false);
+        });
+      }
+    }
+
+    function initMusicPlayer() {
+      audio.volume = parseFloat(volBar.value);
+
+      playBtn.addEventListener("click", () => {
+        if (audio.paused) {
+          tryPlayAudio();
+        } else {
+          audio.pause();
+          updatePlayUI(false);
+        }
+      });
+
+      audio.addEventListener("loadedmetadata", () => {
+        durTimeEl.textContent = formatTime(audio.duration);
+        audioStatus.style.display = "none";
+      });
+
+      audio.addEventListener("timeupdate", () => {
+        if (!audio.duration) return;
+        const pct = (audio.currentTime / audio.duration) * 100;
+        seekBar.value = pct;
+        curTimeEl.textContent = formatTime(audio.currentTime);
+      });
+
+      audio.addEventListener("error", () => {
+        audioStatus.style.display = "block";
+        updatePlayUI(false);
+      });
+
+      seekBar.addEventListener("input", () => {
+        if (audio.duration) {
+          audio.currentTime = (parseFloat(seekBar.value) / 100) * audio.duration;
+        }
+      });
+
+      volBar.addEventListener("input", () => {
+        audio.volume = parseFloat(volBar.value);
+        audio.muted = audio.volume === 0;
+        muteBtn.textContent = audio.muted ? "🔇" : "🔊";
+      });
+
+      muteBtn.addEventListener("click", () => {
+        audio.muted = !audio.muted;
+        muteBtn.textContent = audio.muted ? "🔇" : "🔊";
+      });
+    }
+
+    /* ========================================================================
+       05. NAVIGATION
+       ======================================================================== */
+    function switchSection(sectionName) {
+      state.currentSection = sectionName;
+      document.querySelectorAll(".section-panel").forEach((p) => {
+        p.classList.toggle("active", p.id === `sec-${sectionName}`);
+      });
+      document.querySelectorAll(".nav-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.section === sectionName);
+      });
+      // Close mobile drawer if open
+      document.getElementById("mobile-drawer").classList.remove("open");
+      document.getElementById("mobile-drawer").setAttribute("aria-hidden", "true");
+
+      // Subtle camera mood shift per section
+      const moods = { home: 0, story: 1, games: 2, gallery: 3, secret: 4 };
+      state.targetMood = moods[sectionName] || 0;
+    }
+
+    function initNavigation() {
+      document.querySelectorAll(".nav-btn").forEach((btn) => {
+        btn.addEventListener("click", () => switchSection(btn.dataset.section));
+      });
+      document.querySelectorAll("[data-jump]").forEach((btn) => {
+        btn.addEventListener("click", () => switchSection(btn.dataset.jump));
+      });
+
+      const toggle = document.getElementById("mobile-menu-toggle");
+      const drawer = document.getElementById("mobile-drawer");
+      const closeBtn = document.getElementById("mobile-menu-close");
+      toggle.addEventListener("click", () => {
+        drawer.classList.add("open");
+        drawer.setAttribute("aria-hidden", "false");
+      });
+      closeBtn.addEventListener("click", () => {
+        drawer.classList.remove("open");
+        drawer.setAttribute("aria-hidden", "true");
+      });
+    }
+
+    /* ========================================================================
+       06. INTRO & FINAL SCENE
+       ======================================================================== */
+    function initIntroAndFinal() {
+      const enterBtn = document.getElementById("enter-btn");
+      const intro = document.getElementById("intro-overlay");
+      const stage = document.getElementById("app-stage");
+      const nav = document.getElementById("main-nav");
+      const photoW = document.getElementById("photo-widget");
+      const musicW = document.getElementById("music-widget");
+      const finalOverlay = document.getElementById("final-overlay");
+
+      enterBtn.addEventListener("click", () => {
+        state.entered = true;
+        intro.classList.add("hidden");
+        stage.classList.add("visible");
+        nav.classList.add("visible");
+        photoW.classList.add("visible");
+        musicW.classList.add("visible");
+        tryPlayAudio();
+        if (window.gsap && window._cameraRef) {
+          gsap.to(window._cameraRef.position, { z: 12.5, y: 3.1, duration: 2.2, ease: "power3.out" });
+        }
+      });
+
+      document.getElementById("go-final-btn").addEventListener("click", () => {
+        finalOverlay.classList.add("open");
+        finalOverlay.setAttribute("aria-hidden", "false");
+        if (window.gsap && window._cameraRef) {
+          gsap.to(window._cameraRef.position, { z: 22, y: 6.2, duration: 3, ease: "power2.inOut" });
+        }
+      });
+
+      document.getElementById("replay-btn").addEventListener("click", () => {
+        finalOverlay.classList.remove("open");
+        finalOverlay.setAttribute("aria-hidden", "true");
+        switchSection("home");
+        state.chapterIndex = 0;
+        renderChapter(false);
+        intro.classList.remove("hidden");
+        stage.classList.remove("visible");
+        nav.classList.remove("visible");
+        photoW.classList.remove("visible");
+        musicW.classList.remove("visible");
+        state.entered = false;
+        if (window.gsap && window._cameraRef) {
+          gsap.to(window._cameraRef.position, { z: 17, y: 4.5, duration: 1.8, ease: "power2.out" });
+        }
+      });
+    }
+
+    /* ========================================================================
+       07. STORY CHAPTERS
+       ======================================================================== */
+    function renderChapter(animate = true) {
+      const card = document.getElementById("story-card");
+      const ch = CONFIG.chapters[state.chapterIndex];
+      const updateDOM = () => {
+        document.getElementById("chapter-badge").textContent = ch.badge;
+        document.getElementById("chapter-title").textContent = ch.title;
+        document.getElementById("chapter-text").textContent = ch.text;
+        document.querySelectorAll("#chapter-dots button").forEach((d, idx) => {
+          d.classList.toggle("active", idx === state.chapterIndex);
+        });
+        document.getElementById("prev-chapter").disabled = state.chapterIndex === 0;
+        document.getElementById("next-chapter").textContent =
+          state.chapterIndex === CONFIG.chapters.length - 1 ? "To Games →" : "Next →";
+      };
+
+      if (!animate) {
+        updateDOM();
+        return;
+      }
+      card.classList.add("turning-out");
+      setTimeout(() => {
+        updateDOM();
+        card.classList.remove("turning-out");
+        card.classList.add("turning-in");
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => card.classList.remove("turning-in"));
+        });
+      }, 260);
+    }
+
+    function initStoryChapters() {
+      const dotsWrap = document.getElementById("chapter-dots");
+      CONFIG.chapters.forEach((_, idx) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.setAttribute("aria-label", `Chapter ${idx + 1}`);
+        b.addEventListener("click", () => {
+          state.chapterIndex = idx;
+          renderChapter(true);
+        });
+        dotsWrap.appendChild(b);
+      });
+
+      document.getElementById("prev-chapter").addEventListener("click", () => {
+        if (state.chapterIndex > 0) {
+          state.chapterIndex--;
+          renderChapter(true);
+        }
+      });
+
+      document.getElementById("next-chapter").addEventListener("click", () => {
+        if (state.chapterIndex < CONFIG.chapters.length - 1) {
+          state.chapterIndex++;
+          renderChapter(true);
+        } else {
+          switchSection("games");
+        }
+      });
+
+      renderChapter(false);
+    }
+
+    /* ========================================================================
+       08. MINI GAMES
+       ======================================================================== */
+    function unlockSecret(reason) {
+      if (state.secretUnlocked) return;
+      state.secretUnlocked = true;
+      document.getElementById("lock-icon").textContent = "🔓";
+      document.getElementById("envelope-label").textContent = "TAP TO OPEN";
+      document.getElementById("secret-status-text").textContent =
+        `Surat rahasia telah terbuka (${reason}). Ketuk amplop di bawah untuk membacanya.`;
+    }
+
+    // Tabs
+    document.querySelectorAll(".game-tab").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        document.querySelectorAll(".game-tab").forEach((t) => t.classList.toggle("active", t === tab));
+        document.querySelectorAll(".game-pane").forEach((p) => {
+          p.classList.toggle("active", p.id === `pane-${tab.dataset.game}`);
+        });
+      });
+    });
+
+    // Game 1: Quiz
+    function renderQuizQuestion() {
+      const qData = CONFIG.quizQuestions[state.quizIndex];
+      document.getElementById("quiz-step").textContent = `Question ${state.quizIndex + 1} / ${CONFIG.quizQuestions.length}`;
+      document.getElementById("quiz-score").textContent = `Score: ${state.quizScore}`;
+      document.getElementById("quiz-question").textContent = qData.q;
+      document.getElementById("quiz-feedback").textContent = "";
+      document.getElementById("quiz-next").style.display = "none";
+      state.quizAnswered = false;
+
+      const wrap = document.getElementById("quiz-options");
+      wrap.innerHTML = "";
+      qData.options.forEach((opt, i) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "quiz-opt";
+        btn.textContent = opt;
+        btn.addEventListener("click", () => {
+          if (state.quizAnswered) return;
+          state.quizAnswered = true;
+          const all = wrap.querySelectorAll(".quiz-opt");
+          all.forEach((b) => (b.disabled = true));
+          if (i === qData.answer) {
+            btn.classList.add("correct");
+            state.quizScore++;
+            document.getElementById("quiz-score").textContent = `Score: ${state.quizScore}`;
+            document.getElementById("quiz-feedback").textContent = qData.note;
+          } else {
+            btn.classList.add("wrong");
+            all[qData.answer].classList.add("correct");
+            document.getElementById("quiz-feedback").textContent = `Belum tepat. ${qData.note}`;
+          }
+          const nextBtn = document.getElementById("quiz-next");
+          nextBtn.style.display = "inline-flex";
+          nextBtn.textContent =
+            state.quizIndex === CONFIG.quizQuestions.length - 1 ? "See Result" : "Next Question →";
+        });
+        wrap.appendChild(btn);
+      });
+    }
+
+    function initQuizGame() {
+      document.getElementById("quiz-next").addEventListener("click", () => {
+        if (state.quizIndex < CONFIG.quizQuestions.length - 1) {
+          state.quizIndex++;
+          renderQuizQuestion();
+        } else {
+          document.getElementById("quiz-question").textContent =
+            `Selesai! Skor akhir kamu: ${state.quizScore} / ${CONFIG.quizQuestions.length}`;
+          document.getElementById("quiz-options").innerHTML = "";
+          document.getElementById("quiz-next").style.display = "none";
+          document.getElementById("quiz-feedback").textContent =
+            "Surat rahasia sekarang sudah bisa dibuka di menu Secret!";
+          unlockSecret("Guess About Adel selesai");
+        }
+      });
+
+      document.getElementById("quiz-restart").addEventListener("click", () => {
+        state.quizIndex = 0;
+        state.quizScore = 0;
+        renderQuizQuestion();
+      });
+
+      renderQuizQuestion();
+    }
+
+    // Game 2: Memory Match
+    function initMemoryGame() {
+      let flipped = [];
+      let matched = 0;
+      let moves = 0;
+      let lockBoard = false;
+
+      const build = () => {
+        flipped = [];
+        matched = 0;
+        moves = 0;
+        lockBoard = false;
+        document.getElementById("mem-moves").textContent = "Moves: 0";
+        document.getElementById("mem-pairs").textContent = "Pairs: 0 / 6";
+        document.getElementById("mem-status").textContent = "";
+
+        const deck = [...CONFIG.memorySymbols, ...CONFIG.memorySymbols]
+          .sort(() => Math.random() - 0.5);
+        const grid = document.getElementById("memory-grid");
+        grid.innerHTML = "";
+
+        deck.forEach((sym) => {
+          const card = document.createElement("div");
+          card.className = "mem-card";
+          card.dataset.sym = sym;
+          card.innerHTML = `<div class="mem-inner"><div class="mem-face mem-front">◈</div><div class="mem-face mem-back">${sym}</div></div>`;
+          card.addEventListener("click", () => {
+            if (lockBoard || card.classList.contains("flipped") || card.classList.contains("matched")) return;
+            card.classList.add("flipped");
+            flipped.push(card);
+            if (flipped.length === 2) {
+              moves++;
+              document.getElementById("mem-moves").textContent = `Moves: ${moves}`;
+              const [a, b] = flipped;
+              if (a.dataset.sym === b.dataset.sym) {
+                a.classList.add("matched");
+                b.classList.add("matched");
+                flipped = [];
+                matched++;
+                document.getElementById("mem-pairs").textContent = `Pairs: ${matched} / 6`;
+                if (matched === 6) {
+                  document.getElementById("mem-status").textContent =
+                    `Selamat! Semua pasangan ditemukan dalam ${moves} langkah.`;
+                  unlockSecret("Memory Match selesai");
+                }
+              } else {
+                lockBoard = true;
+                setTimeout(() => {
+                  a.classList.remove("flipped");
+                  b.classList.remove("flipped");
+                  flipped = [];
+                  lockBoard = false;
+                }, 650);
+              }
+            }
+          });
+          grid.appendChild(card);
+        });
+      };
+
+      document.getElementById("mem-restart").addEventListener("click", build);
+      build();
+    }
+
+    // Game 3: Find The Secret
+    function initFindSecretGame() {
+      const log = document.getElementById("secret-log");
+      const countEl = document.getElementById("find-count");
+      const spots = document.querySelectorAll(".secret-hotspot");
+
+      spots.forEach((spot) => {
+        spot.addEventListener("click", () => {
+          const idx = Number(spot.dataset.idx);
+          if (state.foundSecrets.has(idx)) {
+            log.textContent = CONFIG.secretMessages[idx];
+            return;
+          }
+          state.foundSecrets.add(idx);
+          spot.classList.add("found");
+          countEl.textContent = `Found: ${state.foundSecrets.size} / 3`;
+          log.textContent = CONFIG.secretMessages[idx];
+          if (state.foundSecrets.size === 3) {
+            unlockSecret("Find The Secret selesai");
+          }
+        });
+      });
+
+      document.getElementById("find-reset").addEventListener("click", () => {
+        state.foundSecrets.clear();
+        spots.forEach((s) => s.classList.remove("found"));
+        countEl.textContent = "Found: 0 / 3";
+        log.textContent = "Hint: Sentuh tiga cahaya bioluminescent yang bersembunyi di lautan malam.";
+      });
+    }
+
+    /* ========================================================================
+       09. SECRET LETTER
+       ======================================================================== */
+    function initSecretLetter() {
+      const env = document.getElementById("envelope-box");
+      const paper = document.getElementById("letter-paper");
+      const finalBtn = document.getElementById("go-final-btn");
+
+      const openEnv = () => {
+        if (!state.secretUnlocked) {
+          document.getElementById("secret-status-text").textContent =
+            "Amplop masih terkunci. Selesaikan salah satu mini-game di menu Games terlebih dahulu ya.";
+          return;
+        }
+        state.letterOpened = true;
+        env.classList.add("opened");
+        paper.classList.add("open");
+        finalBtn.style.display = "inline-flex";
+        document.getElementById("envelope-label").textContent = "OPENED";
+      };
+
+      env.addEventListener("click", openEnv);
+      env.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") openEnv();
+      });
+    }
+
+    /* ========================================================================
+       10. THREE.JS + GLSL SHADER WORLD
+       ======================================================================== */
+    function enableWebGLFallback() {
+      document.getElementById("world-canvas").style.display = "none";
+      document.getElementById("webgl-fallback").style.display = "block";
+    }
+
+    function initThreeWorld() {
+      const canvas = document.getElementById("world-canvas");
+      let renderer;
+      try {
+        renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "high-performance" });
+      } catch (e) {
+        enableWebGLFallback();
+        return;
+      }
+
+      const isMobile = window.innerWidth < 768;
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+
+      const scene = new THREE.Scene();
+      scene.fog = new THREE.FogExp2(0x04122a, 0.022);
+
+      const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.1, 200);
+      camera.position.set(0, 4.5, 17);
+      camera.lookAt(0, 1.2, 0);
+      window._cameraRef = camera;
+
+      // ---- 1) OCEAN SURFACE SHADER ----
+      const oceanGeo = new THREE.PlaneGeometry(140, 140, isMobile ? 48 : 88, isMobile ? 48 : 88);
+      oceanGeo.rotateX(-Math.PI / 2);
+
+      const oceanMat = new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: { value: 0 },
+          uDeepColor: { value: new THREE.Color(0x031026) },
+          uMidColor: { value: new THREE.Color(0x0a3d6e) },
+          uHighlight: { value: new THREE.Color(0x22d3ee) },
+          uMoonDir: { value: new THREE.Vector3(0.0, 0.35, -1.0).normalize() }
+        },
+        vertexShader: `
+          uniform float uTime;
+          varying vec3 vWorldPos;
+          varying float vWave;
+          void main() {
+            vec3 pos = position;
+            float w1 = sin(pos.x * 0.18 + uTime * 0.85) * 0.48;
+            float w2 = cos(pos.z * 0.22 + uTime * 0.65) * 0.42;
+            float w3 = sin((pos.x + pos.z) * 0.12 - uTime * 0.5) * 0.28;
+            pos.y += w1 + w2 + w3;
+            vWave = (w1 + w2 + w3) * 0.5 + 0.5;
+            vec4 worldPos = modelMatrix * vec4(pos, 1.0);
+            vWorldPos = worldPos.xyz;
+            gl_Position = projectionMatrix * viewMatrix * worldPos;
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 uDeepColor;
+          uniform vec3 uMidColor;
+          uniform vec3 uHighlight;
+          uniform vec3 uMoonDir;
+          uniform float uTime;
+          varying vec3 vWorldPos;
+          varying float vWave;
+          void main() {
+            vec3 viewDir = normalize(cameraPosition - vWorldPos);
+            float fresnel = pow(1.0 - max(dot(viewDir, vec3(0.0, 1.0, 0.0)), 0.0), 3.0);
+            vec3 col = mix(uDeepColor, uMidColor, smoothstep(0.1, 0.9, vWave));
+            float caustic = sin(vWorldPos.x * 0.45 + uTime * 0.9) * cos(vWorldPos.z * 0.45 - uTime * 0.7);
+            col += uHighlight * max(caustic, 0.0) * 0.16;
+            col = mix(col, uHighlight, fresnel * 0.52);
+            float dist = length(vWorldPos.xz);
+            float moonPath = exp(-pow(vWorldPos.x * 0.08, 2.0)) * smoothstep(55.0, 4.0, dist);
+            col += vec3(0.65, 0.94, 1.0) * moonPath * 0.35;
+            float fog = smoothstep(18.0, 68.0, dist);
+            col = mix(col, vec3(0.015, 0.06, 0.15), fog);
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `
+      });
+      const ocean = new THREE.Mesh(oceanGeo, oceanMat);
+      scene.add(ocean);
+
+      // ---- 2) AURORA CURTAIN SHADER ----
+      const auroraGeo = new THREE.PlaneGeometry(110, 32, 48, 16);
+      const auroraMat = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        uniforms: {
+          uTime: { value: 0 }
+        },
+        vertexShader: `
+          uniform float uTime;
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            vec3 pos = position;
+            pos.z += sin(pos.x * 0.08 + uTime * 0.4) * 3.5;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform float uTime;
+          varying vec2 vUv;
+          void main() {
+            float wave = sin(vUv.x * 9.0 + uTime * 0.5) * 0.5 + 0.5;
+            float curtain = smoothstep(0.0, 0.35, vUv.y) * smoothstep(1.0, 0.35, vUv.y);
+            float shimmer = sin(vUv.x * 24.0 - uTime * 1.1) * 0.5 + 0.5;
+            vec3 c1 = vec3(0.08, 0.72, 0.95);
+            vec3 c2 = vec3(0.42, 0.28, 0.96);
+            vec3 c3 = vec3(0.18, 0.88, 0.75);
+            vec3 col = mix(c1, c2, wave);
+            col = mix(col, c3, shimmer * 0.45);
+            float alpha = curtain * (0.14 + 0.22 * wave);
+            gl_FragColor = vec4(col, alpha);
+          }
+        `
+      });
+      const aurora = new THREE.Mesh(auroraGeo, auroraMat);
+      aurora.position.set(0, 18, -42);
+      scene.add(aurora);
+
+      // ---- 3) MOON ----
+      const moonGeo = new THREE.SphereGeometry(3.2, 32, 32);
+      const moonMat = new THREE.MeshBasicMaterial({ color: 0xdff7ff });
+      const moon = new THREE.Mesh(moonGeo, moonMat);
+      moon.position.set(0, 14.5, -52);
+      scene.add(moon);
+
+      // ---- 4) BIOLUMINESCENT PARTICLES ----
+      const pCount = isMobile ? 220 : 520;
+      const pPos = new Float32Array(pCount * 3);
+      for (let i = 0; i < pCount; i++) {
+        pPos[i * 3] = (Math.random() - 0.5) * 70;
+        pPos[i * 3 + 1] = Math.random() * 18 + 0.4;
+        pPos[i * 3 + 2] = (Math.random() - 0.5) * 55;
+      }
+      const pGeo = new THREE.BufferGeometry();
+      pGeo.setAttribute("position", new THREE.BufferAttribute(pPos, 3));
+      const pMat = new THREE.PointsMaterial({
+        color: 0x67e8f9,
+        size: isMobile ? 0.18 : 0.14,
+        transparent: true,
+        opacity: 0.85,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const particles = new THREE.Points(pGeo, pMat);
+      scene.add(particles);
+
+      // ---- 5) FLOATING LIGHT ORBS ----
+      const orbs = [];
+      const orbGeo = new THREE.SphereGeometry(0.28, 16, 16);
+      const orbColors = [0x22d3ee, 0x2dd4bf, 0x818cf8, 0x67e8f9];
+      for (let i = 0; i < 10; i++) {
+        const orbMat = new THREE.MeshBasicMaterial({
+          color: orbColors[i % orbColors.length],
+          transparent: true,
+          opacity: 0.78
+        });
+        const orb = new THREE.Mesh(orbGeo, orbMat);
+        orb.userData = {
+          baseX: (Math.random() - 0.5) * 24,
+          baseY: 2.2 + Math.random() * 5.2,
+          baseZ: -6 - Math.random() * 18,
+          speed: 0.4 + Math.random() * 0.6,
+          phase: Math.random() * Math.PI * 2
+        };
+        orb.position.set(orb.userData.baseX, orb.userData.baseY, orb.userData.baseZ);
+        scene.add(orb);
+        orbs.push(orb);
+      }
+
+      // Parallax input
+      const onPointerMove = (x, y) => {
+        state.mouseX = (x / window.innerWidth - 0.5) * 2;
+        state.mouseY = (y / window.innerHeight - 0.5) * 2;
+      };
+      window.addEventListener("mousemove", (e) => onPointerMove(e.clientX, e.clientY));
+      window.addEventListener("touchmove", (e) => {
+        if (e.touches && e.touches[0]) onPointerMove(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
+
+      // Resize handler
+      const onResize = () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      };
+      window.addEventListener("resize", onResize);
+
+      // Pause when tab hidden
+      let running = true;
+      document.addEventListener("visibilitychange", () => {
+        running = !document.hidden;
+      });
+
+      // Render loop
+      const clock = new THREE.Clock();
+      const animate = () => {
+        requestAnimationFrame(animate);
+        if (!running) return;
+        const t = clock.getElapsedTime();
+
+        oceanMat.uniforms.uTime.value = t;
+        auroraMat.uniforms.uTime.value = t;
+
+        particles.rotation.y = t * 0.015;
+        particles.position.y = Math.sin(t * 0.3) * 0.35;
+
+        orbs.forEach((o) => {
+          const d = o.userData;
+          o.position.y = d.baseY + Math.sin(t * d.speed + d.phase) * 0.9;
+          o.position.x = d.baseX + Math.cos(t * d.speed * 0.6 + d.phase) * 0.6;
+        });
+
+        // Smooth camera parallax
+        const targetX = state.mouseX * 1.45 + (state.targetMood - 1.5) * 0.35;
+        const targetY = (state.entered ? 3.2 : 4.5) - state.mouseY * 0.65;
+        camera.position.x += (targetX - camera.position.x) * 0.03;
+        camera.position.y += (targetY - camera.position.y) * 0.03;
+        camera.lookAt(0, 1.8, -12);
+
+        renderer.render(scene, camera);
+      };
+      animate();
+    }
+  </script>
+</body>
+</html>
